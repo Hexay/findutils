@@ -785,6 +785,22 @@ impl Printf {
         self
     }
 
+    /// Whether the format prints something that is read from the file itself.
+    fn needs_metadata(&self, file_info: &WalkEntry) -> bool {
+        use FormatDirective as D;
+        self.format.components.iter().any(|component| {
+            let FormatComponent::Directive { directive, .. } = component else {
+                return false;
+            };
+            match directive {
+                D::Basename | D::Depth | D::Dirname | D::Path { .. } => false,
+                D::StartingPoint | D::Type { .. } => false,
+                D::SymlinkTarget => file_info.file_type().is_symlink(),
+                _ => true,
+            }
+        })
+    }
+
     fn print(
         &self,
         file_info: &WalkEntry,
@@ -871,6 +887,9 @@ impl Printf {
 
 impl Matcher for Printf {
     fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        if self.needs_metadata(file_info) && matcher_io.metadata(file_info).is_none() {
+            return true;
+        }
         let result = if let Some((file, _)) = &self.output_file {
             self.print(file_info, matcher_io.starting_point, file)
         } else {

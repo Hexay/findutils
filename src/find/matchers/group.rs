@@ -41,11 +41,10 @@ impl GroupMatcher {
 
 impl Matcher for GroupMatcher {
     #[cfg(unix)]
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
-        match file_info.metadata() {
-            Ok(metadata) => self.gid.matches(metadata.gid().into()),
-            Err(_) => false,
-        }
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        matcher_io
+            .metadata(file_info)
+            .is_some_and(|metadata| self.gid.matches(metadata.gid().into()))
     }
 
     #[cfg(not(unix))]
@@ -60,12 +59,10 @@ pub struct NoGroupMatcher {}
 
 impl Matcher for NoGroupMatcher {
     #[cfg(unix)]
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
-        let Ok(metadata) = file_info.metadata() else {
-            return true;
-        };
-
-        !super::names::group_exists(metadata.gid())
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        matcher_io
+            .metadata(file_info)
+            .is_some_and(|metadata| !super::names::group_exists(metadata.gid()))
     }
 
     #[cfg(not(unix))]

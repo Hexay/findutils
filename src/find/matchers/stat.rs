@@ -40,11 +40,10 @@ impl LinksMatcher {
 }
 
 impl Matcher for LinksMatcher {
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
-        match file_info.metadata() {
-            Ok(metadata) => self.nlink.matches(metadata.nlink()),
-            Err(_) => false,
-        }
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        matcher_io
+            .metadata(file_info)
+            .is_some_and(|metadata| self.nlink.matches(metadata.nlink()))
     }
 }
 

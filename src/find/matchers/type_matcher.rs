@@ -78,7 +78,7 @@ impl XtypeMatcher {
     }
 }
 impl Matcher for XtypeMatcher {
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
         let follow = if file_info.follow() {
             Follow::Never
         } else {
@@ -94,10 +94,15 @@ impl Matcher for XtypeMatcher {
                 } else {
                     Err(e)
                 }
-            })
-            .unwrap_or(FileType::Unknown);
+            });
 
-        self.file_type.contains(&file_type)
+        match file_type {
+            Ok(file_type) => self.file_type.contains(&file_type),
+            Err(e) => {
+                matcher_io.report_failure(file_info, &e);
+                false
+            }
+        }
     }
 }
 

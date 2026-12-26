@@ -36,11 +36,13 @@ impl SameFileMatcher {
 }
 
 impl Matcher for SameFileMatcher {
-    fn matches(&self, file_info: &WalkEntry, _matcher_io: &mut MatcherIO) -> bool {
-        if let Ok(info) = get_file_info(file_info.path(), file_info.follow()) {
-            info == self.info
-        } else {
-            false
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        match get_file_info(file_info.path(), file_info.follow()) {
+            Ok(info) => info == self.info,
+            Err(e) => {
+                matcher_io.report_failure(file_info, &e);
+                false
+            }
         }
     }
 }

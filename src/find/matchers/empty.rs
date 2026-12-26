@@ -4,14 +4,9 @@
 // license that can be found in the LICENSE file or at
 // https://opensource.org/licenses/MIT.
 
-use std::{
-    fs::read_dir,
-    io::{self, stderr, Write},
-};
+use std::fs::read_dir;
 
-use uucore::error::strip_errno;
-
-use super::{Matcher, MatcherIO, WalkEntry};
+use super::{Matcher, MatcherIO, WalkEntry, WalkError};
 
 pub struct EmptyMatcher;
 
@@ -23,30 +18,21 @@ impl EmptyMatcher {
 
 impl Matcher for EmptyMatcher {
     fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
-        let result = if file_info.file_type().is_file() {
-            file_info
-                .metadata()
-                .map(|meta| meta.len() == 0)
-                .map_err(io::Error::from)
+        if file_info.file_type().is_file() {
+            matcher_io
+                .metadata(file_info)
+                .is_some_and(|metadata| metadata.len() == 0)
         } else if file_info.file_type().is_dir() {
-            read_dir(file_info.path()).map(|mut it| it.next().is_none())
+            match read_dir(file_info.path()) {
+                Ok(mut entries) => entries.next().is_none(),
+                Err(e) => {
+                    matcher_io.report_failure(file_info, &WalkError::from(e));
+                    false
+                }
+            }
         } else {
-            Ok(false)
-        };
-
-        result.unwrap_or_else(|err| {
-            // Like GNU find, report the error, treat the file as not empty
-            // and exit with status 1.
-            let _ = writeln!(
-                &mut stderr(),
-                "{}: '{}': {}",
-                crate::find::program_name(),
-                file_info.path().display(),
-                strip_errno(&err)
-            );
-            matcher_io.set_exit_code(1);
             false
-        })
+        }
     }
 }
 

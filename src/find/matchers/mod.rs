@@ -151,6 +151,8 @@ pub struct MatcherIO<'a> {
     exit_code: i32,
     quit: bool,
     ignore_readdir_race: bool,
+    /// Whether a failure to examine the current entry was reported.
+    failure_reported: bool,
     /// The starting point as supplied for this walk.
     starting_point: Option<&'a Path>,
     deps: &'a dyn Dependencies,
@@ -163,6 +165,7 @@ impl<'a> MatcherIO<'a> {
             exit_code: 0,
             quit: false,
             ignore_readdir_race: false,
+            failure_reported: false,
             starting_point: None,
             deps,
         }
@@ -189,6 +192,36 @@ impl<'a> MatcherIO<'a> {
     #[must_use]
     pub fn ignore_readdir_race(&self) -> bool {
         self.ignore_readdir_race
+    }
+
+    /// The metadata of `entry`. A failure to get it is reported, and no test of
+    /// the entry's metadata is true then.
+    pub fn metadata<'e>(&mut self, entry: &'e WalkEntry) -> Option<&'e Metadata> {
+        entry
+            .metadata()
+            .map_err(|e| self.report_failure(entry, &e))
+            .ok()
+    }
+
+    /// Reports that `entry` can't be examined, once, and sets the exit status,
+    /// the way GNU find does. With `-ignore_readdir_race`, a vanished entry is
+    /// not a failure, unless it is a starting point.
+    pub fn report_failure(&mut self, entry: &WalkEntry, error: &WalkError) {
+        if error.is_not_found() && self.ignore_readdir_race && entry.depth() > 0 {
+            return;
+        }
+        self.set_exit_code(1);
+        if !std::mem::replace(&mut self.failure_reported, true) {
+            // The error may not carry the path.
+            let path = error.path().unwrap_or_else(|| entry.path());
+            let _ = writeln!(
+                &mut stderr(),
+                "{}: '{}': {}",
+                crate::find::program_name(),
+                path.display(),
+                strip_errno(&io::Error::from(error))
+            );
+        }
     }
 
     pub fn mark_current_dir_to_be_skipped(&mut self) {

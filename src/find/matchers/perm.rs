@@ -9,7 +9,6 @@
 //! even try.
 
 use std::error::Error;
-use std::io::{stderr, Write};
 #[cfg(unix)]
 use uucore::mode::{parse_numeric, parse_symbolic};
 
@@ -115,29 +114,17 @@ impl PermMatcher {
 
 impl Matcher for PermMatcher {
     #[cfg(unix)]
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
         use std::os::unix::fs::PermissionsExt;
-        match file_info.metadata() {
-            Ok(metadata) => {
-                let pattern = if metadata.is_dir() {
-                    self.dir_pattern
-                } else {
-                    self.file_pattern
-                };
-                self.comparison_type
-                    .mode_bits_match(pattern, metadata.permissions().mode())
-            }
-            Err(e) => {
-                writeln!(
-                    &mut stderr(),
-                    "Error getting permissions for {}: {}",
-                    file_info.path().to_string_lossy(),
-                    e
-                )
-                .unwrap();
-                false
-            }
-        }
+        matcher_io.metadata(file_info).is_some_and(|metadata| {
+            let pattern = if metadata.is_dir() {
+                self.dir_pattern
+            } else {
+                self.file_pattern
+            };
+            self.comparison_type
+                .mode_bits_match(pattern, metadata.permissions().mode())
+        })
     }
 
     #[cfg(not(unix))]

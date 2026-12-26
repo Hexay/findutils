@@ -3738,3 +3738,59 @@ fn find_debug_option() {
         .stdout_contains("Valid arguments for -D:\n")
         .stdout_does_not_contain("bogus");
 }
+
+// A file that can't be examined is reported once, fails the command and passes
+// no test. With -ignore_readdir_race, one that vanished is not a failure.
+#[rstest::rstest]
+#[cfg(unix)]
+fn vanished_file(
+    #[values(
+        "-size +0",
+        "-perm 644",
+        "-links 1",
+        "-user 0",
+        "-group 0",
+        "-nouser",
+        "-nogroup",
+        "-empty",
+        "-mtime 0",
+        "-mmin -5",
+        "-used 1",
+        "-newer .",
+        "-newermt 2000-01-01",
+        "-samefile .",
+        "-xtype f",
+        "-lname x",
+        "-size +0 , -mtime 0",
+        "-printf %p%s",
+        "-printf %l",
+        "-ls"
+    )]
+    test: &str,
+) {
+    let run = |options: &[&str]| {
+        let dir = Builder::new().prefix("find_vanished").tempdir().unwrap();
+        let path = dir.path().join("entry");
+        if matches!(test, "-lname x" | "-printf %l") {
+            symlink("x", path).unwrap();
+        } else {
+            File::create(path).unwrap();
+        }
+        let mut command = ucmd();
+        command
+            .current_dir(dir.path())
+            .args(&[".", "-mindepth", "1"])
+            .args(options)
+            .args(&["-exec", "rm", "{}", ";"])
+            .args(&test.split(' ').collect::<Vec<_>>());
+        if !test.starts_with("-printf") && test != "-ls" {
+            command.arg("-print");
+        }
+        command.run()
+    };
+    run(&[])
+        .code_is(1)
+        .stdout_is("")
+        .stderr_is("find: './entry': No such file or directory\n");
+    run(&["-ignore_readdir_race"]).success().no_output();
+}

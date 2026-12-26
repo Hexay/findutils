@@ -63,7 +63,10 @@ impl NewerMatcher {
 }
 
 impl Matcher for NewerMatcher {
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        if matcher_io.metadata(file_info).is_none() {
+            return false;
+        }
         match self.matches_impl(file_info) {
             Err(e) => {
                 writeln!(
@@ -151,7 +154,10 @@ impl NewerOptionMatcher {
 }
 
 impl Matcher for NewerOptionMatcher {
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        if matcher_io.metadata(file_info).is_none() {
+            return false;
+        }
         match self.matches_impl(file_info) {
             Err(e) => {
                 writeln!(
@@ -201,7 +207,10 @@ impl NewerTimeMatcher {
 }
 
 impl Matcher for NewerTimeMatcher {
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        if matcher_io.metadata(file_info).is_none() {
+            return false;
+        }
         match self.matches_impl(file_info) {
             Err(e) => {
                 writeln!(
@@ -288,6 +297,9 @@ pub struct FileTimeMatcher {
 
 impl Matcher for FileTimeMatcher {
     fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        if matcher_io.metadata(file_info).is_none() {
+            return false;
+        }
         let start_time = get_time(matcher_io, self.today_start);
         match self.matches_impl(file_info, start_time) {
             Err(e) => {
@@ -361,6 +373,9 @@ pub struct FileAgeRangeMatcher {
 
 impl Matcher for FileAgeRangeMatcher {
     fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        if matcher_io.metadata(file_info).is_none() {
+            return false;
+        }
         let start_time = get_time(matcher_io, self.today_start);
         match self.matches_impl(file_info, start_time) {
             Err(e) => {
@@ -415,7 +430,10 @@ pub struct UsedMatcher {
 }
 
 impl Matcher for UsedMatcher {
-    fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
+    fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
+        if matcher_io.metadata(file_info).is_none() {
+            return false;
+        }
         match self.matches_impl(file_info) {
             Err(e) => {
                 writeln!(
