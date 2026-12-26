@@ -2,7 +2,7 @@
 //
 // For the full copyright and license information, please view the LICENSE
 // file that was distributed with this source code.
-use super::{Matcher, MatcherIO, WalkEntry};
+use super::{Cost, Matcher, MatcherIO, WalkEntry};
 #[cfg(unix)]
 use uucore::error::UResult;
 
@@ -102,6 +102,10 @@ impl FileSystemMatcher {
 }
 
 impl Matcher for FileSystemMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     #[cfg(unix)]
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         use std::os::unix::fs::MetadataExt;

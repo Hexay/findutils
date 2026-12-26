@@ -6,7 +6,7 @@
 
 use faccess::PathExt;
 
-use super::{Matcher, MatcherIO, WalkEntry};
+use super::{Cost, Matcher, MatcherIO, WalkEntry};
 
 /// Matcher for -{read,writ,execut}able.
 pub enum AccessMatcher {
@@ -16,6 +16,10 @@ pub enum AccessMatcher {
 }
 
 impl Matcher for AccessMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         let path = file_info.path();
 

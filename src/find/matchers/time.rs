@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 
-use super::{ComparableValue, Follow, Matcher, MatcherIO, WalkEntry};
+use super::{ComparableValue, Cost, Follow, Matcher, MatcherIO, WalkEntry};
 
 const SECONDS_PER_DAY: i64 = 60 * 60 * 24;
 
@@ -63,6 +63,10 @@ impl NewerMatcher {
 }
 
 impl Matcher for NewerMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         match self.matches_impl(file_info) {
             Err(e) => {
@@ -151,6 +155,10 @@ impl NewerOptionMatcher {
 }
 
 impl Matcher for NewerOptionMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         match self.matches_impl(file_info) {
             Err(e) => {
@@ -201,6 +209,10 @@ impl NewerTimeMatcher {
 }
 
 impl Matcher for NewerTimeMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         match self.matches_impl(file_info) {
             Err(e) => {
@@ -287,6 +299,10 @@ pub struct FileTimeMatcher {
 }
 
 impl Matcher for FileTimeMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
         let start_time = get_time(matcher_io, self.today_start);
         match self.matches_impl(file_info, start_time) {
@@ -360,6 +376,10 @@ pub struct FileAgeRangeMatcher {
 }
 
 impl Matcher for FileAgeRangeMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
         let start_time = get_time(matcher_io, self.today_start);
         match self.matches_impl(file_info, start_time) {
@@ -415,6 +435,10 @@ pub struct UsedMatcher {
 }
 
 impl Matcher for UsedMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         match self.matches_impl(file_info) {
             Err(e) => {

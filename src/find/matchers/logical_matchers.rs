@@ -11,7 +11,7 @@
 //! to "-foo -o ( -bar -baz )", not "( -foo -o -bar ) -baz").
 use std::error::Error;
 
-use super::{Matcher, MatcherIO, WalkEntry};
+use super::{Cost, Matcher, MatcherIO, WalkEntry};
 
 /// The error for binary operator `arg` used with no expression before it.
 pub(super) fn nothing_before_operator_error(arg: &str) -> Box<dyn Error> {
@@ -19,6 +19,14 @@ pub(super) fn nothing_before_operator_error(arg: &str) -> Box<dyn Error> {
         "invalid expression; you have used a binary operator \
          '{arg}' with nothing before it."
     ))
+}
+
+fn highest_cost(matchers: &[Box<dyn Matcher>]) -> Cost {
+    matchers
+        .iter()
+        .map(Matcher::cost)
+        .max()
+        .unwrap_or(Cost::NameOrType)
 }
 
 /// This matcher contains a collection of other matchers. A file only matches
@@ -36,6 +44,10 @@ impl AndMatcher {
 }
 
 impl Matcher for AndMatcher {
+    fn cost(&self) -> Cost {
+        highest_cost(&self.submatchers)
+    }
+
     /// Returns true if all sub-matchers return true. Short-circuiting does take
     /// place. If the nth sub-matcher returns false, then we immediately return
     /// and don't make any further calls.
@@ -88,6 +100,13 @@ impl AndMatcherBuilder {
 
     /// Builds a Matcher: consuming the builder in the process.
     pub fn build(mut self) -> Box<dyn Matcher> {
+        let movable = |matcher: &dyn Matcher| matcher.cost() < Cost::Action;
+        for tests in self
+            .submatchers
+            .chunk_by_mut(|a, b| movable(&**a) && movable(&**b))
+        {
+            tests.sort_by_key(Matcher::cost);
+        }
         // special case. If there's only one submatcher, just return that directly
         if self.submatchers.len() == 1 {
             // safe to unwrap: we've just checked the size
@@ -112,6 +131,10 @@ impl OrMatcher {
 }
 
 impl Matcher for OrMatcher {
+    fn cost(&self) -> Cost {
+        highest_cost(&self.submatchers)
+    }
+
     /// Returns true if any sub-matcher returns true. Short-circuiting does take
     /// place. If the nth sub-matcher returns true, then we immediately return
     /// and don't make any further calls.
@@ -207,6 +230,10 @@ impl ListMatcher {
 }
 
 impl Matcher for ListMatcher {
+    fn cost(&self) -> Cost {
+        highest_cost(&self.submatchers)
+    }
+
     /// Calls matches on all submatcher objects, with no short-circuiting.
     /// Returns the result of the call to the final submatcher
     fn matches(&self, dir_entry: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
@@ -308,6 +335,10 @@ impl ListMatcherBuilder {
 pub struct TrueMatcher;
 
 impl Matcher for TrueMatcher {
+    fn cost(&self) -> Cost {
+        Cost::NameOrType
+    }
+
     fn matches(&self, _dir_entry: &WalkEntry, _: &mut MatcherIO) -> bool {
         true
     }
@@ -317,6 +348,10 @@ impl Matcher for TrueMatcher {
 pub struct FalseMatcher;
 
 impl Matcher for FalseMatcher {
+    fn cost(&self) -> Cost {
+        Cost::NameOrType
+    }
+
     fn matches(&self, _dir_entry: &WalkEntry, _: &mut MatcherIO) -> bool {
         false
     }
@@ -336,6 +371,10 @@ impl NotMatcher {
 }
 
 impl Matcher for NotMatcher {
+    fn cost(&self) -> Cost {
+        self.submatcher.cost()
+    }
+
     fn matches(&self, dir_entry: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
         !self.submatcher.matches(dir_entry, matcher_io)
     }
@@ -586,5 +625,63 @@ mod tests {
 
         assert_eq!(*before.borrow(), 1);
         assert_eq!(*after.borrow(), 0);
+    }
+
+    /// Records its name when it runs, and matches.
+    struct Recorder {
+        name: &'static str,
+        cost: Cost,
+        log: Rc<RefCell<Vec<&'static str>>>,
+    }
+
+    impl Matcher for Recorder {
+        fn matches(&self, _: &WalkEntry, _: &mut MatcherIO) -> bool {
+            self.log.borrow_mut().push(self.name);
+            true
+        }
+
+        fn cost(&self) -> Cost {
+            self.cost
+        }
+    }
+
+    #[test]
+    fn cheap_tests_run_first_but_never_cross_an_action() {
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let recorder = |name, cost| Recorder {
+            name,
+            cost,
+            log: log.clone(),
+        };
+        let mut or = OrMatcherBuilder::new();
+        or.new_and_condition(recorder("size in or", Cost::Metadata));
+        or.new_and_condition(recorder("name in or", Cost::NameOrType));
+
+        let mut builder = AndMatcherBuilder::new();
+        builder.new_and_condition(recorder("size", Cost::Metadata));
+        builder.new_and_condition(or.build());
+        builder.new_and_condition(recorder("type", Cost::NameOrType));
+        builder.new_and_condition(NotMatcher::new(FalseMatcher));
+        builder.new_and_condition(recorder("name", Cost::NameOrType));
+        builder.new_and_condition(recorder("print", Cost::Action));
+        builder.new_and_condition(recorder("user", Cost::Metadata));
+        builder.new_and_condition(recorder("path", Cost::NameOrType));
+
+        let abbbc = get_dir_entry_for("test_data/simple", "abbbc");
+        let deps = FakeDependencies::new();
+        assert!(builder.build().matches(&abbbc, &mut deps.new_matcher_io()));
+        assert_eq!(
+            *log.borrow(),
+            [
+                "type",
+                "name",
+                "size",
+                "name in or",
+                "size in or",
+                "print",
+                "path",
+                "user"
+            ]
+        );
     }
 }

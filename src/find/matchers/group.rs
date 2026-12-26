@@ -3,7 +3,7 @@
 // For the full copyright and license information, please view the LICENSE
 // file that was distributed with this source code.
 
-use super::{ComparableValue, Matcher, MatcherIO, WalkEntry};
+use super::{ComparableValue, Cost, Matcher, MatcherIO, WalkEntry};
 
 #[cfg(unix)]
 use nix::unistd::Group;
@@ -40,6 +40,10 @@ impl GroupMatcher {
 }
 
 impl Matcher for GroupMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     #[cfg(unix)]
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         match file_info.metadata() {
@@ -59,6 +63,10 @@ impl Matcher for GroupMatcher {
 pub struct NoGroupMatcher {}
 
 impl Matcher for NoGroupMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     #[cfg(unix)]
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         let Ok(metadata) = file_info.metadata() else {

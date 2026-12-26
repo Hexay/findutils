@@ -258,6 +258,17 @@ impl StdoutErrors {
     }
 }
 
+/// What a matcher needs. Between two actions, cheaper matchers run first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Cost {
+    /// A test of what reading the directory returned.
+    NameOrType,
+    /// A test that looks at the file.
+    Metadata,
+    /// Has an effect, or stops others from having one, so it keeps its place.
+    Action,
+}
+
 /// A basic interface that can be used to determine whether a directory entry
 /// is what's being searched for. To a first order approximation, find consists
 /// of building a chain of Matcher objects, and then walking a directory tree,
@@ -284,6 +295,11 @@ pub trait Matcher: 'static {
         false
     }
 
+    /// How expensive this matcher is, see [`Cost`].
+    fn cost(&self) -> Cost {
+        Cost::Action
+    }
+
     /// Called after processing a starting point or a group of consecutive
     /// entries with the same parent so `-execdir` can flush its pending batch.
     fn finished_dir(&self, _matcher_io: &mut MatcherIO) {}
@@ -295,6 +311,10 @@ pub trait Matcher: 'static {
 }
 
 impl Matcher for Box<dyn Matcher> {
+    fn cost(&self) -> Cost {
+        (**self).cost()
+    }
+
     fn into_box(self) -> Box<dyn Matcher> {
         self
     }

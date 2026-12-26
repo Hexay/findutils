@@ -8,7 +8,7 @@ use std::{error::Error, fmt, str::FromStr};
 
 use onig::{Regex, RegexOptions, Syntax};
 
-use super::{Matcher, MatcherIO, WalkEntry};
+use super::{Cost, Matcher, MatcherIO, WalkEntry};
 
 #[derive(Debug)]
 pub struct ParseRegexTypeError(String);
@@ -106,6 +106,10 @@ impl RegexMatcher {
 }
 
 impl Matcher for RegexMatcher {
+    fn cost(&self) -> Cost {
+        Cost::NameOrType
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         self.regex
             .is_match(file_info.path().to_string_lossy().as_ref())

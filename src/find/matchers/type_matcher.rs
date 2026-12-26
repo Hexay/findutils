@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file or at
 // https://opensource.org/licenses/MIT.
 
-use super::{FileType, Follow, Matcher, MatcherIO, WalkEntry};
+use super::{Cost, FileType, Follow, Matcher, MatcherIO, WalkEntry};
 use std::collections::HashSet;
 use std::error::Error;
 
@@ -59,6 +59,10 @@ impl TypeMatcher {
 }
 
 impl Matcher for TypeMatcher {
+    fn cost(&self) -> Cost {
+        Cost::NameOrType
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         self.file_type.contains(&file_info.file_type())
     }
@@ -78,6 +82,10 @@ impl XtypeMatcher {
     }
 }
 impl Matcher for XtypeMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         let follow = if file_info.follow() {
             Follow::Never

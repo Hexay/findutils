@@ -8,7 +8,7 @@ use std::error::Error;
 use std::io::{stderr, Write};
 use std::str::FromStr;
 
-use super::{ComparableValue, Matcher, MatcherIO, WalkEntry};
+use super::{ComparableValue, Cost, Matcher, MatcherIO, WalkEntry};
 
 #[derive(Clone, Copy, Debug)]
 enum Unit {
@@ -82,6 +82,10 @@ impl SizeMatcher {
 }
 
 impl Matcher for SizeMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         match file_info.metadata() {
             Ok(metadata) => self

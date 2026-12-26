@@ -11,7 +11,7 @@ use std::{
 
 use uucore::error::strip_errno;
 
-use super::{Matcher, MatcherIO, WalkEntry};
+use super::{Cost, Matcher, MatcherIO, WalkEntry};
 
 pub struct EmptyMatcher;
 
@@ -22,6 +22,10 @@ impl EmptyMatcher {
 }
 
 impl Matcher for EmptyMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, matcher_io: &mut MatcherIO) -> bool {
         let result = if file_info.file_type().is_file() {
             file_info

@@ -6,7 +6,7 @@
 
 use std::os::unix::fs::MetadataExt;
 
-use super::{ComparableValue, Matcher, MatcherIO, WalkEntry};
+use super::{ComparableValue, Cost, Matcher, MatcherIO, WalkEntry};
 
 /// Inode number matcher.
 pub struct InodeMatcher {
@@ -20,6 +20,10 @@ impl InodeMatcher {
 }
 
 impl Matcher for InodeMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         match file_info.metadata() {
             Ok(metadata) => self.ino.matches(metadata.ino()),
@@ -40,6 +44,10 @@ impl LinksMatcher {
 }
 
 impl Matcher for LinksMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         match file_info.metadata() {
             Ok(metadata) => self.nlink.matches(metadata.nlink()),

@@ -5,7 +5,7 @@
 // https://opensource.org/licenses/MIT.
 
 use super::glob::Pattern;
-use super::{Matcher, MatcherIO, WalkEntry};
+use super::{Cost, Matcher, MatcherIO, WalkEntry};
 
 /// This matcher makes a comparison of the path against a shell wildcard
 /// pattern. See `glob::Pattern` for details on the exact syntax.
@@ -21,6 +21,10 @@ impl PathMatcher {
 }
 
 impl Matcher for PathMatcher {
+    fn cost(&self) -> Cost {
+        Cost::NameOrType
+    }
+
     fn matches(&self, file_info: &WalkEntry, _: &mut MatcherIO) -> bool {
         let path = file_info.path().to_string_lossy();
         self.pattern.matches(&path)

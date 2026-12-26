@@ -3,7 +3,7 @@
 // For the full copyright and license information, please view the LICENSE
 // file that was distributed with this source code.
 
-use super::{Follow, Matcher, MatcherIO, WalkEntry, WalkError};
+use super::{Cost, Follow, Matcher, MatcherIO, WalkEntry, WalkError};
 use std::error::Error;
 use std::path::Path;
 use uucore::fs::FileInformation;
@@ -36,6 +36,10 @@ impl SameFileMatcher {
 }
 
 impl Matcher for SameFileMatcher {
+    fn cost(&self) -> Cost {
+        Cost::Metadata
+    }
+
     fn matches(&self, file_info: &WalkEntry, _matcher_io: &mut MatcherIO) -> bool {
         if let Ok(info) = get_file_info(file_info.path(), file_info.follow()) {
             info == self.info
