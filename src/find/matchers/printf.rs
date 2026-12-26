@@ -7,11 +7,12 @@
 use std::borrow::Cow;
 use std::error::Error;
 use std::fs::{self, File};
-use std::io::{stderr, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::{FileType, Matcher, MatcherIO, StdoutErrors, WalkEntry, WalkError};
+use crate::find::output::stderr;
 
 #[cfg(unix)]
 use std::os::unix::prelude::MetadataExt;
@@ -833,7 +834,9 @@ impl Printf {
                         }
                     }
                     Err(e) => {
-                        eprintln!(
+                        let _ = out.flush();
+                        let _ = writeln!(
+                            stderr(),
                             "Error processing '{}': {}",
                             file_info.path().to_string_lossy(),
                             e
@@ -844,9 +847,6 @@ impl Printf {
             }
         }
 
-        // Flush like -print does, so that write errors are reported and the
-        // output comes before that of any later -exec.
-        out.flush()?;
         result
     }
 
@@ -1006,16 +1006,16 @@ mod tests {
     }
 
     #[test]
-    fn print_flushes_its_output() -> Result<(), Box<dyn Error>> {
+    fn print_flushes_its_output_on_request() -> Result<(), Box<dyn Error>> {
         let abbbc = get_dir_entry_for("./test_data/simple", "abbbc");
 
-        for format in ["literal", "%p", "%p\\0", "%p\\n", "\\c"] {
+        for (format, expected) in [("%p\\n", Ok(())), ("%p\\c", Err(ErrorKind::StorageFull))] {
             let printf = Printf::new(format, None)?;
             assert_eq!(
                 printf
                     .print(&abbbc, None, FailingFlushWriter)
                     .map_err(|error| error.kind()),
-                Err(ErrorKind::StorageFull),
+                expected,
                 "format {format:?}"
             );
         }

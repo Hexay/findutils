@@ -3,6 +3,7 @@
 // For the full copyright and license information, please view the LICENSE
 // file that was distributed with this source code.
 use super::{Matcher, MatcherIO, WalkEntry};
+use crate::find::output::stderr;
 #[cfg(unix)]
 use uucore::error::UResult;
 
@@ -26,11 +27,7 @@ pub struct Cache {
 ///
 /// This is only supported on Unix.
 #[cfg(unix)]
-use std::{
-    cell::RefCell,
-    io::{stderr, Write},
-    path::Path,
-};
+use std::{cell::RefCell, io::Write, path::Path};
 
 #[cfg(unix)]
 pub fn get_file_system_type(path: &Path, cache: &RefCell<Option<Cache>>) -> UResult<String> {

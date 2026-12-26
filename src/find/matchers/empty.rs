@@ -6,12 +6,13 @@
 
 use std::{
     fs::read_dir,
-    io::{self, stderr, Write},
+    io::{self, Write},
 };
 
 use uucore::error::strip_errno;
 
 use super::{Matcher, MatcherIO, WalkEntry};
+use crate::find::output::stderr;
 
 pub struct EmptyMatcher;
 

@@ -8,9 +8,10 @@
  */
 
 use std::fs;
-use std::io::{self, stderr, ErrorKind, Write};
+use std::io::{self, ErrorKind, Write};
 
 use super::{Matcher, MatcherIO, WalkEntry};
+use crate::find::output::stderr;
 
 pub struct DeleteMatcher;
 

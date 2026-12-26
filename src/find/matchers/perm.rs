@@ -9,11 +9,12 @@
 //! even try.
 
 use std::error::Error;
-use std::io::{stderr, Write};
+use std::io::Write;
 #[cfg(unix)]
 use uucore::mode::{parse_numeric, parse_symbolic};
 
 use super::{Matcher, MatcherIO, WalkEntry};
+use crate::find::output::stderr;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg(unix)]

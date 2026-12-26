@@ -5,12 +5,13 @@
 // https://opensource.org/licenses/MIT.
 
 use std::fs::File;
-use std::io::{stderr, Write};
+use std::io::Write;
 
 #[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
 
 use super::{Matcher, MatcherIO, StdoutErrors, WalkEntry};
+use crate::find::output::{flush_stdout, stderr};
 
 pub enum PrintDelimiter {
     Newline,
@@ -54,15 +55,14 @@ impl Printer {
         #[cfg(not(unix))]
         let result = write!(out, "{}", file_info.path().to_string_lossy());
 
-        let result = result
-            .and_then(|()| write!(out, "{}", self.delimiter))
-            .and_then(|()| out.flush());
+        let result = result.and_then(|()| write!(out, "{}", self.delimiter));
         if let Err(e) = result {
             if self.output_file.is_none() {
                 self.stdout_errors.handle(&e, matcher_io);
                 return;
             }
             if e.kind() == std::io::ErrorKind::BrokenPipe {
+                flush_stdout();
                 std::process::exit(0);
             }
             writeln!(

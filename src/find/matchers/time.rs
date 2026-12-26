@@ -6,13 +6,14 @@
 
 use std::error::Error;
 use std::fs::{self, Metadata};
-use std::io::{stderr, Write};
+use std::io::Write;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 
 use super::{ComparableValue, Follow, Matcher, MatcherIO, WalkEntry};
+use crate::find::output::stderr;
 
 const SECONDS_PER_DAY: i64 = 60 * 60 * 24;
 

@@ -6,15 +6,17 @@
 
 pub mod error;
 pub mod matchers;
+mod output;
 
 use error::ParseError;
 use matchers::{Follow, WalkEntry};
+use output::{stderr, stdout};
 use std::cell::RefCell;
 use std::env;
 use std::error::Error;
 use std::fs::Metadata;
 use std::io::IsTerminal;
-use std::io::{self, stderr, stdout, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::SystemTime;
@@ -125,7 +127,7 @@ impl StandardDependencies {
         let tty = None;
 
         Self {
-            output: Rc::new(RefCell::new(stdout())),
+            output: stdout(),
             now: SystemTime::now(),
             tty,
         }
@@ -149,8 +151,7 @@ impl Dependencies for StandardDependencies {
 
     fn confirm(&self, prompt: &str) -> bool {
         // POSIX requires the prompt on stderr.
-        eprint!("{}", prompt);
-        let _ = stderr().flush();
+        let _ = write!(stderr(), "{prompt}");
 
         // self.tty is Some when stdin was a terminal at startup: read from the
         // controlling terminal so responses come from the keyboard even when
@@ -241,7 +242,8 @@ impl Iterator for Files0Paths {
             }
             if buffer.is_empty() {
                 // Skip it so as to avoid a file not found error.
-                eprintln!(
+                let _ = writeln!(
+                    stderr(),
                     "{}: '{}':{}: invalid zero-length file name",
                     program_name(),
                     self.source,
@@ -526,20 +528,10 @@ fn process_dir(
 
 fn do_find(args: &[&str], deps: &dyn Dependencies) -> Result<i32, Box<dyn Error>> {
     let paths_and_matcher = parse_args(args)?;
-    if paths_and_matcher.config.debug_help_requested {
-        let mut output = deps.get_output().borrow_mut();
-        writeln!(output, "Valid arguments for -D:")?;
-        for (name, help) in DEBUG_FLAGS {
-            writeln!(output, "{name:<10} {help}")?;
-        }
-        return Ok(0);
-    }
-    if paths_and_matcher.config.help_requested {
-        print_help(deps)?;
-        return Ok(0);
-    }
-    if paths_and_matcher.config.version_requested {
-        print_version(deps)?;
+    let config = &paths_and_matcher.config;
+    if config.debug_help_requested || config.help_requested || config.version_requested {
+        print_information(config, deps)?;
+        deps.get_output().borrow_mut().flush()?;
         return Ok(0);
     }
 
@@ -572,7 +564,35 @@ fn do_find(args: &[&str], deps: &dyn Dependencies) -> Result<i32, Box<dyn Error>
         ret = 1;
     }
 
+    let flushed = deps.get_output().borrow_mut().flush();
+    if let Err(e) = flushed {
+        let mut matcher_io = matchers::MatcherIO::new(deps);
+        paths_and_matcher
+            .config
+            .stdout_errors
+            .handle(&e, &mut matcher_io);
+        if matcher_io.exit_code() != 0 {
+            ret = matcher_io.exit_code();
+        }
+    }
+
     Ok(ret)
+}
+
+/// Prints what `-D help`, `-help` or `-version` asked for, in this order.
+fn print_information(config: &Config, deps: &dyn Dependencies) -> Result<(), io::Error> {
+    if config.debug_help_requested {
+        let mut output = deps.get_output().borrow_mut();
+        writeln!(output, "Valid arguments for -D:")?;
+        for (name, help) in DEBUG_FLAGS {
+            writeln!(output, "{name:<10} {help}")?;
+        }
+        Ok(())
+    } else if config.help_requested {
+        print_help(deps)
+    } else {
+        print_version(deps)
+    }
 }
 
 fn print_help(deps: &dyn Dependencies) -> Result<(), io::Error> {

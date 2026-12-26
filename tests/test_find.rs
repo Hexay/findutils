@@ -8,7 +8,7 @@
 use regex::Regex;
 use std::fs::{self, File};
 use std::io::ErrorKind;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::time;
 use tempfile::Builder;
@@ -3109,17 +3109,24 @@ fn find_reports_stdout_write_error_once() {
 fn find_stops_when_stdout_pipe_is_closed() {
     let temp_dir = Builder::new().prefix("find_closed_pipe").tempdir().unwrap();
     let printed = temp_dir.path().join("printed");
+    // Standard output is buffered: use enough files to fill it several times.
+    let files = temp_dir.path().join("files");
+    fs::create_dir(&files).unwrap();
+    for i in 0..500 {
+        File::create(files.join(format!("{i:0100}"))).unwrap();
+    }
     for action in [&["-print"][..], &["-ls"], &["-printf", "%p\n"]] {
         let (reader, writer) = std::io::pipe().unwrap();
         drop(reader);
         ucmd()
-            .arg("test_data/simple")
+            .arg(&files)
             .args(action)
             .args(&["-fprint", printed.to_str().unwrap()])
             .set_stdout(writer)
             .run()
             .no_stderr();
-        assert_eq!(fs::read_to_string(&printed).unwrap(), "");
+        let lines = fs::read_to_string(&printed).unwrap().lines().count();
+        assert!(lines < 250, "{action:?}: went on for {lines} files");
     }
 }
 
@@ -3737,4 +3744,62 @@ fn find_debug_option() {
         .no_stderr()
         .stdout_contains("Valid arguments for -D:\n")
         .stdout_does_not_contain("bogus");
+}
+
+/// Runs find with standard output and standard error in the same file.
+#[cfg(unix)]
+fn combined_output(args: &[&str], stdin: &str) -> String {
+    let dir = Builder::new().prefix("find_order").tempdir().unwrap();
+    File::create(dir.path().join("a")).unwrap();
+    let mut output = tempfile::tempfile().unwrap();
+    ucmd()
+        .current_dir(dir.path())
+        .args(args)
+        .pipe_in(stdin)
+        .set_stdout(output.try_clone().unwrap())
+        .set_stderr(output.try_clone().unwrap())
+        .run();
+    output.rewind().unwrap();
+    let mut text = String::new();
+    output.read_to_string(&mut text).unwrap();
+    text
+}
+
+#[test]
+#[cfg(unix)]
+fn buffered_output_keeps_its_order() {
+    for (args, stdin, expected) in [
+        (
+            &["a", "-print", "-exec", "echo", "X", ";", "-print"][..],
+            "",
+            "a\nX\na\n",
+        ),
+        (
+            &["a", "-print", "-exec", "echo", "X", "{}", "+"],
+            "",
+            "a\nX a\n",
+        ),
+        (
+            &["a", "-printf", "%p ", "-ok", "echo", "X", ";"],
+            "y\n",
+            "a < echo ... a > ? X\n",
+        ),
+        (
+            &["a", "missing", "a"],
+            "",
+            "a\nfind: 'missing': No such file or directory\na\n",
+        ),
+        (
+            &["a", "-print", "-exec", "./missing", ";", "-o", "-print"],
+            "",
+            "a\nfind: './missing': No such file or directory\na\n",
+        ),
+        (
+            &["a", "-printf", "%p ", "-delete", "-ls"],
+            "",
+            "a find: 'a': No such file or directory\n",
+        ),
+    ] {
+        assert_eq!(combined_output(args, stdin), expected, "{args:?}");
+    }
 }

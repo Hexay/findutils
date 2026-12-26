@@ -8,13 +8,14 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::error::Error;
 use std::ffi::{OsStr, OsString};
-use std::io::{stderr, Write};
+use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
 use uucore::error::strip_errno;
 
 use super::{Matcher, MatcherIO, WalkEntry};
+use crate::find::output::{flush_stdout, stderr};
 
 enum Arg {
     FileArg(Vec<OsString>),
@@ -161,6 +162,7 @@ impl Matcher for SingleExecMatcher {
         if let Some(dir) = dir {
             command.current_dir(dir);
         }
+        flush_stdout();
         match command.status() {
             Ok(status) => status.success(),
             Err(e) => {
@@ -215,6 +217,7 @@ impl MultiExecMatcher {
     }
 
     fn run_command(&self, command: &mut argmax::Command, matcher_io: &mut MatcherIO) {
+        flush_stdout();
         match command.status() {
             Ok(status) => {
                 if !status.success() {

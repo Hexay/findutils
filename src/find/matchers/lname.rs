@@ -4,11 +4,12 @@
 // license that can be found in the LICENSE file or at
 // https://opensource.org/licenses/MIT.
 
-use std::io::{stderr, Write};
+use std::io::Write;
 use std::path::PathBuf;
 
 use super::glob::Pattern;
 use super::{Matcher, MatcherIO, WalkEntry};
+use crate::find::output::stderr;
 
 fn read_link_target(file_info: &WalkEntry) -> Option<PathBuf> {
     match file_info.path().read_link() {

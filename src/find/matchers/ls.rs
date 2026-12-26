@@ -2,12 +2,10 @@
 //
 // For the full copyright and license information, please view the LICENSE
 // file that was distributed with this source code.
-use std::{
-    fs::File,
-    io::{stderr, Write},
-};
+use std::{fs::File, io::Write};
 
 use super::{Matcher, MatcherIO, StdoutErrors, WalkEntry, WalkError};
+use crate::find::output::stderr;
 
 #[cfg(windows)]
 fn format_permissions(file_attributes: u32) -> String {
@@ -106,6 +104,7 @@ impl Ls {
         let metadata = match file_info.metadata() {
             Ok(metadata) => metadata,
             Err(e) => {
+                let _ = out.flush();
                 report_stat_failure(&e, file_info, matcher_io);
                 return;
             }
@@ -184,6 +183,7 @@ impl Ls {
         let metadata = match file_info.metadata() {
             Ok(metadata) => metadata,
             Err(e) => {
+                let _ = out.flush();
                 report_stat_failure(&e, file_info, matcher_io);
                 return;
             }

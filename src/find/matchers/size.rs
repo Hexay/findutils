@@ -5,10 +5,11 @@
 // https://opensource.org/licenses/MIT.
 
 use std::error::Error;
-use std::io::{stderr, Write};
+use std::io::Write;
 use std::str::FromStr;
 
 use super::{ComparableValue, Matcher, MatcherIO, WalkEntry};
+use crate::find::output::stderr;
 
 #[derive(Clone, Copy, Debug)]
 enum Unit {
